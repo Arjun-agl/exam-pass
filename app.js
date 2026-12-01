@@ -74,7 +74,7 @@
     try {
       const q = quiz;
       localStorage.setItem(UIKEY, JSON.stringify({ t: Date.now(), day: L.istDate(), tab, viewDate, y: Math.round(scrollY), mini: timerMini,
-        libSubject: lib.subject, libGrade: lib.grade,
+        libSubject: lib.subject,
         quiz: q.mode === 'pick' ? { mode: 'pick', chapter: q.chapter } : { mode: q.mode, kind: q.kind, chapter: q.chapter, ids: q.list.map(L.qid), orders: q.orders, i: q.i, score: q.score, picked: q.picked, skipped: q.skipped } }));
     } catch (e) {}
   }
@@ -85,7 +85,6 @@
     if (['today', 'focus', 'syllabus', 'quiz', 'library'].includes(u.tab)) tab = u.tab;
     if (u.day === L.istDate() && /^\d{4}-\d{2}-\d{2}$/.test(u.viewDate || '')) viewDate = u.viewDate;
     if (u.libSubject) lib.subject = u.libSubject;
-    if (u.libGrade === 11) lib.grade = 11;
     const q = u.quiz;
     if (q && CHAPTERS.includes(q.chapter)) quiz.chapter = q.chapter;
     if (q && q.mode !== 'pick' && Array.isArray(q.ids)) {
@@ -489,7 +488,7 @@
     return { get: (s, k) => op(s, 'readonly', o => o.get(k)), put: (s, k, v) => op(s, 'readwrite', o => o.put(v, k)), del: (s, k) => op(s, 'readwrite', o => o.delete(k)), all: s => op(s, 'readonly', o => o.getAllKeys()) };
   })();
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  let lib = { status: 'idle', manifest: null, key: null, have: {}, grade: 12, subject: 'Physics', err: '', sync: null, offline: false };
+  let lib = { status: 'idle', manifest: null, key: null, have: {}, subject: 'Physics', err: '', sync: null, offline: false };
   async function loadLibrary() {
     lib.status = 'loading'; render();
     let m = null;
@@ -584,28 +583,31 @@
       setTimeout(() => inp.focus(), 50);
       return;
     }
-    const files = (lib.manifest.files || []).filter(f => gradeOf(f) === lib.grade);
-    v.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Class', style: 'grid-template-columns:repeat(2,1fr)' }, [12, 11].map(g => h('button', { 'aria-pressed': String(lib.grade === g), onclick: () => { lib.grade = g; render(); } }, 'CLASS ' + g))));
+    const files = lib.manifest.files || [];
     const subs = L.streamSubjects(state); if (!subs.includes(lib.subject)) lib.subject = subs[0];
     v.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Subject', style: 'grid-template-columns:repeat(' + subs.length + ',1fr)' }, subs.map(s => h('button', { 'aria-pressed': String(lib.subject === s), onclick: () => { lib.subject = s; render(); } }, (subs.length > 3 && s === 'Chemistry' ? 'CHEM' : s.toUpperCase())))));
     const saved = files.filter(f => lib.have[f.id] === f.iv).length;
     if (lib.sync) v.append(h('div', { class: 'libnote' }, 'Saving ' + lib.sync.done + ' of ' + lib.sync.total + '…', h('span', { class: 'meter' }, h('div', { style: 'width:' + Math.round(lib.sync.done / lib.sync.total * 100) + '%' }))));
     else v.append(h('div', { class: 'libnote' }, files.length ? (saved === files.length ? '✓ ' + (files.length === 1 ? '1 file' : 'All ' + files.length + ' files') + ' saved on this phone' : saved + ' of ' + files.length + ' saved · open online to finish') : 'No files added yet. They will appear here.'));
-    const group = (lib.grade === 11 ? L.SYLLABUS11 : L.SYLLABUS).find(g => g.subject === lib.subject), kinds = KINDS_FOR(lib.subject, lib.grade);
+    // Both classes in one list: Class 12 chapters first, Class 11 below.
+    [12, 11].forEach(grade => {
+    const group = (grade === 11 ? L.SYLLABUS11 : L.SYLLABUS).find(g => g.subject === lib.subject), kinds = KINDS_FOR(lib.subject, grade);
+    v.append(h('h2', { class: 'poster', style: 'font-size:26px;margin:8px 0 0' }, 'CLASS ' + grade));
     group.chapters.forEach((name, i) => {
       const ch = i + 1;
       v.append(h('div', { class: 'libchap' },
         h('div', { class: 'nm' }, h('span', { class: 'cn' }, 'CH ' + ch), name),
         h('div', { class: 'kinds' }, kinds.map(k => {
-          const f = files.find(x => x.subject === lib.subject && x.ch === ch && x.kind === k);
+          const f = files.find(x => gradeOf(x) === grade && x.subject === lib.subject && x.ch === ch && x.kind === k);
           if (!f) return h('div', { class: 'kbtn missing' }, h('span', { class: 'k1' }, KINDS[k]), h('span', { class: 'k2' }, 'NOT ADDED YET'));
           const ready = lib.have[f.id] === f.iv, ff = Object.assign({ chapter: name }, f);
           return h('div', { class: 'kwrap' },
             h('button', { class: 'kbtn' + (ready ? '' : ' wait'), onclick: () => openFile(ff) },
               h('span', { class: 'k1' }, KINDS[k]), h('span', { class: 'k2' }, (ready ? '✓ OFFLINE · ' : 'SAVING · ') + mb(f.size))),
-            h('button', { class: 'ksave' + (ready ? '' : ' wait'), 'aria-label': 'Save ' + KINDS[k] + ' for ' + name + ' to your phone', title: 'Save to phone', onclick: () => saveFile(ff),
+            h('button', { class: 'ksave' + (ready ? '' : ' wait'), 'aria-label': 'Save Class ' + grade + ' ' + KINDS[k] + ' for ' + name + ' to your phone', title: 'Save to phone', onclick: () => saveFile(ff),
               html: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>' }));
         }))));
+    });
     });
     if (files.length) v.append(h('div', { class: 'yday' }, 'Tap a file to read it. Tap ⤓ next to it to save a copy to your phone.'));
   }
