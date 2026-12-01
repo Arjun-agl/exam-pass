@@ -74,7 +74,7 @@
     try {
       const q = quiz;
       localStorage.setItem(UIKEY, JSON.stringify({ t: Date.now(), day: L.istDate(), tab, viewDate, y: Math.round(scrollY), mini: timerMini,
-        libSubject: lib.subject,
+        libSubject: lib.subject, libGrade: lib.grade,
         quiz: q.mode === 'pick' ? { mode: 'pick', chapter: q.chapter } : { mode: q.mode, kind: q.kind, chapter: q.chapter, ids: q.list.map(L.qid), orders: q.orders, i: q.i, score: q.score, picked: q.picked, skipped: q.skipped } }));
     } catch (e) {}
   }
@@ -85,6 +85,7 @@
     if (['today', 'focus', 'syllabus', 'quiz', 'library'].includes(u.tab)) tab = u.tab;
     if (u.day === L.istDate() && /^\d{4}-\d{2}-\d{2}$/.test(u.viewDate || '')) viewDate = u.viewDate;
     if (u.libSubject) lib.subject = u.libSubject;
+    if (u.libGrade === 11) lib.grade = 11;
     const q = u.quiz;
     if (q && CHAPTERS.includes(q.chapter)) quiz.chapter = q.chapter;
     if (q && q.mode !== 'pick' && Array.isArray(q.ids)) {
@@ -478,8 +479,9 @@
   /* ================= LIBRARY =================
      Files on GitHub are scrambled (AES-GCM, key from the library code via PBKDF2).
      After the code is entered once, every file is unscrambled and kept on this device (IndexedDB), so it works offline. */
-  const KINDS = { notes: 'Notes', revision: 'Revision notes', worksheet: 'Worksheet' };
-  const KINDS_FOR = s => s === 'Maths' ? ['revision', 'worksheet'] : ['notes', 'revision', 'worksheet'];
+  const KINDS = { notes: 'Notes', revision: 'Revision notes', worksheet: 'Worksheet', short: 'Short notes' };
+  const gradeOf = f => f.grade || 12; // Class 12 files carry no grade
+  const KINDS_FOR = (s, grade) => grade === 11 ? ['notes', 'short'] : s === 'Maths' ? ['revision', 'worksheet'] : ['notes', 'revision', 'worksheet'];
   const idb = (() => {
     let dbp;
     const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('exam-pass-library', 1); r.onupgradeneeded = () => { r.result.createObjectStore('files'); r.result.createObjectStore('meta'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
@@ -487,7 +489,7 @@
     return { get: (s, k) => op(s, 'readonly', o => o.get(k)), put: (s, k, v) => op(s, 'readwrite', o => o.put(v, k)), del: (s, k) => op(s, 'readwrite', o => o.delete(k)), all: s => op(s, 'readonly', o => o.getAllKeys()) };
   })();
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  let lib = { status: 'idle', manifest: null, key: null, have: {}, subject: 'Physics', err: '', sync: null, offline: false };
+  let lib = { status: 'idle', manifest: null, key: null, have: {}, grade: 12, subject: 'Physics', err: '', sync: null, offline: false };
   async function loadLibrary() {
     lib.status = 'loading'; render();
     let m = null;
@@ -546,14 +548,14 @@
     if (!rec || rec.iv !== f.iv) { toast('Still saving this file. Try again in a moment.'); syncFiles(); return; }
     const url = URL.createObjectURL(rec.blob);
     const a = h('a', { href: url, target: '_blank', rel: 'noopener' });
-    if (save) a.setAttribute('download', (f.subject + ' Ch' + f.ch + ' ' + (f.chapter || '') + ' - ' + KINDS[f.kind]).replace(/[\\/:*?"<>|]+/g, '') + '.pdf');
+    if (save) a.setAttribute('download', ((gradeOf(f) === 11 ? 'Class 11 ' : '') + f.subject + ' Ch' + f.ch + ' ' + (f.chapter || '') + ' - ' + KINDS[f.kind]).replace(/[\\/:*?"<>|]+/g, '') + '.pdf');
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   // Save a copy to the phone: iPhone/iPad get the Share sheet ("Save to Files"); everything else downloads it.
   async function saveFile(f) {
     let rec = null; try { rec = await idb.get('files', f.id); } catch (e) {}
     if (!rec || rec.iv !== f.iv) { toast('Still saving this file. Try again in a moment.'); syncFiles(); return; }
-    const fname = f.subject + ' Ch' + f.ch + ' ' + (f.chapter || '') + ' - ' + KINDS[f.kind];
+    const fname = (gradeOf(f) === 11 ? 'Class 11 ' : '') + f.subject + ' Ch' + f.ch + ' ' + (f.chapter || '') + ' - ' + KINDS[f.kind];
     const name = fname.replace(/[\\/:*?"<>|]+/g, '').trim() + '.pdf';
     const isApple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const file = new File([rec.blob], name, { type: 'application/pdf' });
@@ -582,13 +584,14 @@
       setTimeout(() => inp.focus(), 50);
       return;
     }
-    const files = (lib.manifest.files || []);
+    const files = (lib.manifest.files || []).filter(f => gradeOf(f) === lib.grade);
+    v.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Class', style: 'grid-template-columns:repeat(2,1fr)' }, [12, 11].map(g => h('button', { 'aria-pressed': String(lib.grade === g), onclick: () => { lib.grade = g; render(); } }, 'CLASS ' + g))));
     const subs = L.streamSubjects(state); if (!subs.includes(lib.subject)) lib.subject = subs[0];
     v.append(h('div', { class: 'seg', role: 'group', 'aria-label': 'Subject', style: 'grid-template-columns:repeat(' + subs.length + ',1fr)' }, subs.map(s => h('button', { 'aria-pressed': String(lib.subject === s), onclick: () => { lib.subject = s; render(); } }, (subs.length > 3 && s === 'Chemistry' ? 'CHEM' : s.toUpperCase())))));
     const saved = files.filter(f => lib.have[f.id] === f.iv).length;
     if (lib.sync) v.append(h('div', { class: 'libnote' }, 'Saving ' + lib.sync.done + ' of ' + lib.sync.total + '…', h('span', { class: 'meter' }, h('div', { style: 'width:' + Math.round(lib.sync.done / lib.sync.total * 100) + '%' }))));
     else v.append(h('div', { class: 'libnote' }, files.length ? (saved === files.length ? '✓ ' + (files.length === 1 ? '1 file' : 'All ' + files.length + ' files') + ' saved on this phone' : saved + ' of ' + files.length + ' saved · open online to finish') : 'No files added yet. They will appear here.'));
-    const group = L.SYLLABUS.find(g => g.subject === lib.subject), kinds = KINDS_FOR(lib.subject);
+    const group = (lib.grade === 11 ? L.SYLLABUS11 : L.SYLLABUS).find(g => g.subject === lib.subject), kinds = KINDS_FOR(lib.subject, lib.grade);
     group.chapters.forEach((name, i) => {
       const ch = i + 1;
       v.append(h('div', { class: 'libchap' },

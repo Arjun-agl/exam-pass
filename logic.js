@@ -112,6 +112,13 @@
     { subject: 'Maths', chapters: ['Relations and Functions', 'Inverse Trigonometric Functions', 'Matrices', 'Determinants', 'Continuity and Differentiability', 'Application of Derivatives', 'Integrals', 'Application of Integrals', 'Differential Equations', 'Vectors', '3D Geometry', 'Linear Programming', 'Probability'] },
     { subject: 'Biology', chapters: ['Sexual Reproduction in Flowering Plants', 'Human Reproduction', 'Reproductive Health', 'Principles of Inheritance and Variation', 'Molecular Basis of Inheritance', 'Evolution', 'Human Health and Disease', 'Microbes in Human Welfare', 'Biotechnology: Principles and Processes', 'Biotechnology and its Applications', 'Organisms and Populations', 'Ecosystem', 'Biodiversity and Conservation'] }
   ];
+  // Class 11 chapters: used by the Library only (the Syllabus tracker and Quiz are Class 12).
+  const SYLLABUS11 = [
+    { subject: 'Physics', chapters: ['Units and Measurements', 'Motion in a Straight Line', 'Motion in a Plane', 'Laws of Motion', 'Work, Energy and Power', 'System of Particles and Rotational Motion', 'Gravitation', 'Mechanical Properties of Solids', 'Mechanical Properties of Fluids', 'Thermal Properties of Matter', 'Thermodynamics', 'Kinetic Theory', 'Oscillations', 'Waves'] },
+    { subject: 'Chemistry', chapters: ['Some Basic Concepts of Chemistry', 'Structure of Atom', 'Classification of Elements and Periodicity in Properties', 'Chemical Bonding and Molecular Structure', 'Thermodynamics', 'Equilibrium', 'Redox Reactions', 'Organic Chemistry: Basic Principles and Techniques', 'Hydrocarbons'] },
+    { subject: 'Maths', chapters: ['Sets', 'Relations and Functions', 'Trigonometric Functions', 'Complex Numbers and Quadratic Equations', 'Linear Inequalities', 'Permutations and Combinations', 'Binomial Theorem', 'Sequences and Series', 'Straight Lines', 'Conic Sections', 'Introduction to 3D Geometry', 'Limits and Derivatives', 'Statistics', 'Probability'] },
+    { subject: 'Biology', chapters: ['The Living World', 'Biological Classification', 'Plant Kingdom', 'Animal Kingdom', 'Morphology of Flowering Plants', 'Anatomy of Flowering Plants', 'Structural Organisation in Animals', 'Cell: The Unit of Life', 'Biomolecules', 'Cell Cycle and Cell Division', 'Photosynthesis in Higher Plants', 'Respiration in Plants', 'Plant Growth and Development', 'Breathing and Exchange of Gases', 'Body Fluids and Circulation', 'Excretory Products and their Elimination', 'Locomotion and Movement', 'Neural Control and Coordination', 'Chemical Coordination and Integration'] }
+  ];
   const STREAMS = { PCM: ['Physics', 'Chemistry', 'Maths'], PCB: ['Physics', 'Chemistry', 'Biology'], PCMB: ['Physics', 'Chemistry', 'Maths', 'Biology'] };
   const EXTRAS = ['Physical Education', 'Computer Science', 'Informatics Practices', 'Hindi', 'Economics'];
   const GOALS = ['NSAT', 'JEE Main', 'NEET', 'CUET', 'MHT-CET'];
@@ -261,7 +268,7 @@
 
   const api = { TZ, istDate, addDays, diffDays, pretty, short, dow, uid, PLAN, planFor, planSource, dayTasks, ensureDay, sortTasks, toggleTask, addTask, deleteTask,
     hasNsatDone, hasGoalDone, goalName, streak, unfinishedBefore, carryOver, dayCounts, minutesOn, lastNDays, hm, nextEvents,
-    SYLLABUS, STREAMS, EXTRAS, GOALS, streamSubjects, subjectGroups, chapId, defaultSyllabus, blankSyllabus, chapTicks, subjectProgress,
+    SYLLABUS, SYLLABUS11, STREAMS, EXTRAS, GOALS, streamSubjects, subjectGroups, chapId, defaultSyllabus, blankSyllabus, chapTicks, subjectProgress,
     defaultEvents, defaultState, presetState, eventsForStream, applyProfile, validState, migrate, checkPlan, makePlanCode, readPlanCode, importPlan, qid, recordAnswer, shuffle, optionOrder, isRight, rightPosition, validOrder };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Logic = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,6 +4,8 @@
         physics-1-notes.pdf      physics-1-revision.pdf      physics-1-worksheet.pdf
         chemistry-5-notes.pdf    maths-7-revision.pdf        maths-7-worksheet.pdf
       (subject, NCERT chapter number, then notes / revision / worksheet; Maths has no notes)
+      Class 11: start the name with 11th-, and use notes or short:
+        11th-physics-1-notes.pdf      11th-physics-1-short.pdf
    2. Run:  node tools/encrypt-library.js   (LIB_SRC=<folder> to read PDFs from another folder, e.g. the watermarked copies)
    3. Type the library code when asked.
    Output goes to study-app/library/ (safe to upload). library-source/ is never uploaded. */
@@ -14,6 +16,7 @@ const L = require('../logic.js');
 const ROOT = path.join(__dirname, '..'), SRC = process.env.LIB_SRC || path.join(ROOT, 'library-source'), OUT = path.join(ROOT, 'library'), FILES = path.join(OUT, 'files');
 const MAN = path.join(OUT, 'manifest.json'), ITER = 310000, CHECK = 'exam-pass-library';
 const SUBJ = { physics: 'Physics', chemistry: 'Chemistry', maths: 'Maths', math: 'Maths', biology: 'Biology', bio: 'Biology' };
+const KIND11 = { notes: 'notes', note: 'notes', short: 'short', shortnotes: 'short', shortnote: 'short' };
 const KIND = { notes: 'notes', note: 'notes', revision: 'revision', rev: 'revision', worksheet: 'worksheet', wksh: 'worksheet', ws: 'worksheet' };
 
 function ask(q) { return new Promise(res => { const rl = readline.createInterface({ input: process.stdin, output: process.stdout }); rl.question(q, a => { rl.close(); res(a.trim()); }); }); }
@@ -42,21 +45,22 @@ function open(key, ivB64, ct) { const d = crypto.createDecipheriv('aes-256-gcm',
   let added = 0, updated = 0, same = 0; const problems = [];
   for (const name of fs.readdirSync(SRC).sort()) {
     if (!/\.pdf$/i.test(name)) continue;
-    const m = name.toLowerCase().replace(/\.pdf$/, '').match(/^([a-z]+)[\s_-]*(?:ch(?:apter)?)?[\s_-]*(\d{1,2})[\s_-]*([a-z]+)$/);
-    const subject = m && SUBJ[m[1]], kind = m && KIND[m[3]], ch = m && parseInt(m[2], 10);
-    const group = subject && L.SYLLABUS.find(g => g.subject === subject);
-    if (!m || !subject || !kind) { problems.push(name + ': name should look like physics-1-notes.pdf'); continue; }
+    const low = name.toLowerCase().replace(/\.pdf$/, ''), is11 = /^11th[ _-]+/.test(low);
+    const m = low.replace(/^11th[ _-]+/, '').replace(/short[ _-]+notes?$/, 'short').match(/^([a-z]+)[\s_-]*(?:ch(?:apter)?)?[\s_-]*(\d{1,2})[\s_-]*([a-z]+)$/);
+    const subject = m && SUBJ[m[1]], kind = m && (is11 ? KIND11 : KIND)[m[3]], ch = m && parseInt(m[2], 10);
+    const group = subject && (is11 ? L.SYLLABUS11 : L.SYLLABUS).find(g => g.subject === subject);
+    if (!m || !subject || !kind) { problems.push(name + ': name should look like ' + (is11 ? '11th-physics-1-notes.pdf or 11th-physics-1-short.pdf' : 'physics-1-notes.pdf')); continue; }
     if (!group || ch < 1 || ch > group.chapters.length) { problems.push(name + ': ' + subject + ' has chapters 1 to ' + (group ? group.chapters.length : '?')); continue; }
-    if (subject === 'Maths' && kind === 'notes') { problems.push(name + ': Maths only has revision and worksheet'); continue; }
+    if (!is11 && subject === 'Maths' && kind === 'notes') { problems.push(name + ': Maths only has revision and worksheet'); continue; }
     const data = fs.readFileSync(path.join(SRC, name));
     if (data.subarray(0, 5).toString() !== '%PDF-') { problems.push(name + ": this doesn't look like a PDF"); continue; }
-    const id = subject.toLowerCase() + '-' + String(ch).padStart(2, '0') + '-' + kind;
+    const id = (is11 ? 'xi-' : '') + subject.toLowerCase() + '-' + String(ch).padStart(2, '0') + '-' + kind;
     const hash = crypto.createHash('sha256').update(data).digest('hex');
     const prev = byId.get(id);
     if (prev && prev.hash === hash && fs.existsSync(path.join(FILES, id + '.bin'))) { same++; continue; }
     const s = seal(key, data);
     fs.writeFileSync(path.join(FILES, id + '.bin'), s.ct);
-    byId.set(id, { id, subject, ch, chapter: group.chapters[ch - 1], kind, iv: s.iv, size: data.length, hash });
+    byId.set(id, { id, ...(is11 ? { grade: 11 } : {}), subject, ch, chapter: group.chapters[ch - 1], kind, iv: s.iv, size: data.length, hash });
     prev ? updated++ : added++;
   }
   man.files = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
